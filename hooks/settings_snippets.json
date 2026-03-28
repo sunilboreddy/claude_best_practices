@@ -1,0 +1,75 @@
+{
+  "_comment": "Copy relevant snippets into your project's .claude/settings.json. Do not use this file directly.",
+
+  "snippets": {
+
+    "ruff_autoformat_on_edit": {
+      "_description": "Run ruff format on any Python file Claude edits.",
+      "hooks": {
+        "PostToolUse": [
+          {
+            "matcher": "Edit|Write",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "if echo '$CLAUDE_TOOL_INPUT' | python3 -c \"import sys,json; d=json.load(sys.stdin); exit(0 if d.get('file_path','').endswith('.py') else 1)\" 2>/dev/null; then ruff format \"$(echo '$CLAUDE_TOOL_INPUT' | python3 -c \"import sys,json; print(json.load(sys.stdin)['file_path'])\")\" 2>/dev/null; fi"
+              }
+            ]
+          }
+        ]
+      }
+    },
+
+    "sqlfluff_lint_on_edit": {
+      "_description": "Lint SQL files with sqlfluff after Claude edits them. Set --dialect to your warehouse.",
+      "hooks": {
+        "PostToolUse": [
+          {
+            "matcher": "Edit|Write",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "if echo '$CLAUDE_TOOL_INPUT' | python3 -c \"import sys,json; d=json.load(sys.stdin); exit(0 if d.get('file_path','').endswith('.sql') else 1)\" 2>/dev/null; then sqlfluff lint --dialect snowflake \"$(echo '$CLAUDE_TOOL_INPUT' | python3 -c \"import sys,json; print(json.load(sys.stdin)['file_path'])\")\" 2>/dev/null; fi"
+              }
+            ]
+          }
+        ]
+      }
+    },
+
+    "block_git_force_push": {
+      "_description": "Prevent Claude from running git push --force automatically.",
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "if echo '$CLAUDE_TOOL_INPUT' | python3 -c \"import sys,json; d=json.load(sys.stdin); cmd=d.get('command',''); exit(0 if ('git push' in cmd and ('--force' in cmd or '-f' in cmd)) else 1)\" 2>/dev/null; then echo 'Blocked: force push requires manual confirmation.'; exit 1; fi"
+              }
+            ]
+          }
+        ]
+      }
+    },
+
+    "dbt_compile_after_model_edit": {
+      "_description": "Run dbt compile on the edited model after Claude writes it. Catches SQL errors early.",
+      "hooks": {
+        "PostToolUse": [
+          {
+            "matcher": "Edit|Write",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "python3 -c \"\nimport sys, json, os, subprocess\nd = json.loads(os.environ.get('CLAUDE_TOOL_INPUT', '{}'))\npath = d.get('file_path', '')\nif '/models/' in path and path.endswith('.sql'):\n    model = os.path.splitext(os.path.basename(path))[0]\n    subprocess.run(['dbt', 'compile', '-s', model], check=False)\n\" 2>/dev/null"
+              }
+            ]
+          }
+        ]
+      }
+    }
+
+  }
+}
